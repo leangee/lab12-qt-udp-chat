@@ -1,6 +1,7 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 #include <QWidget>
+#include <QList>
 #include <QHostAddress>
 class UdpChat; class QListWidget; class QTextEdit; class QLineEdit; class QPushButton; class QLabel;
 class MainWindow : public QWidget {
