@@ -1,6 +1,7 @@
 #ifndef UDPCHAT_H
 #define UDPCHAT_H
 #include <QObject>
+#include <QList>
 #include <QHostAddress>
 #include <QUdpSocket>
 #include <QTimer>
