@@ -49,11 +49,17 @@ void UdpChat::discover() {
 bool UdpChat::sendMessage(const QHostAddress &address, quint16 port, const QString &text, QString *error) {
     const QString body = text.trimmed();
     if (body.isEmpty()) { if (error) *error = QStringLiteral("Введите сообщение"); return false; }
-    QJsonObject packet{{"type","message"},{"id",m_id},{"messageId",QUuid::createUuid().toString(QUuid::WithoutBraces)},
+    const QString messageId=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QJsonObject packet{{"type","message"},{"id",m_id},{"messageId",messageId},
                        {"name",m_name},{"text",body}};
     const QByteArray data = Protocol::encode(packet);
     if (data.size() > Protocol::kMaxDatagramSize) { if (error) *error = QStringLiteral("Сообщение превышает %1 байт").arg(Protocol::kMaxDatagramSize); return false; }
     if (m_chat->writeDatagram(data, address, port) < 0) { if (error) *error = m_chat->errorString(); return false; }
+    m_pendingAcks.insert(messageId, qMakePair(address, port));
+    QTimer::singleShot(3000, this, [this, messageId] {
+        if (m_pendingAcks.remove(messageId) > 0)
+            emit logLine(QStringLiteral("Нет подтверждения доставки для сообщения %1").arg(messageId));
+    });
     emit messageReceived(m_id, QStringLiteral("Я"), body);
     return true;
 }
@@ -88,11 +94,16 @@ void UdpChat::readChat() {
             const int port=packet.value("port").toInt();
             if(port>0 && port<=65535 && packet.value("id").toString()!=m_id)
                 emit peerFound(packet.value("id").toString(),packet.value("name").toString(),sender,quint16(port));
+        } else if(type=="ack") {
+            const QString acknowledged=packet.value("messageId").toString();
+            if(m_pendingAcks.remove(acknowledged)>0) emit logLine(QStringLiteral("Получено подтверждение доставки: %1").arg(acknowledged));
         } else if(type=="message") {
             const QString msgId=packet.value("messageId").toString();
             if(msgId.isEmpty() || m_seenMessages.contains(msgId)) continue;
             m_seenMessages.insert(msgId);
             if(m_seenMessages.size()>500) m_seenMessages.clear();
+            QJsonObject ack{{"type","ack"},{"id",m_id},{"messageId",msgId}};
+            sendPacket(m_chat,sender,senderPort,ack);
             emit messageReceived(packet.value("id").toString(),packet.value("name").toString(),packet.value("text").toString());
         }
     }
