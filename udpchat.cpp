@@ -99,11 +99,12 @@ void UdpChat::readChat() {
             if(m_pendingAcks.remove(acknowledged)>0) emit logLine(QStringLiteral("Получено подтверждение доставки: %1").arg(acknowledged));
         } else if(type=="message") {
             const QString msgId=packet.value("messageId").toString();
-            if(msgId.isEmpty() || m_seenMessages.contains(msgId)) continue;
-            m_seenMessages.insert(msgId);
-            if(m_seenMessages.size()>500) m_seenMessages.clear();
+            if(msgId.isEmpty()) continue;
             QJsonObject ack{{"type","ack"},{"id",m_id},{"messageId",msgId}};
             sendPacket(m_chat,sender,senderPort,ack);
+            if(m_seenMessages.contains(msgId)) continue;
+            m_seenMessages.insert(msgId);
+            if(m_seenMessages.size()>500) m_seenMessages.clear();
             emit messageReceived(packet.value("id").toString(),packet.value("name").toString(),packet.value("text").toString());
         }
     }
