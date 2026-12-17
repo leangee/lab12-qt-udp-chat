@@ -6,6 +6,8 @@
 #include <QUdpSocket>
 #include <QTimer>
 #include <QSet>
+#include <QHash>
+#include <QPair>
 #include <QJsonObject>
 class UdpChat : public QObject {
     Q_OBJECT
@@ -31,5 +33,6 @@ private:
     QString m_id;
     QString m_name;
     QSet<QString> m_seenMessages;
+    QHash<QString, QPair<QHostAddress, quint16>> m_pendingAcks;
 };
 #endif
